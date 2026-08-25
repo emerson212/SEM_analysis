@@ -1,0 +1,46 @@
+import os
+from databricks.sdk import WorkspaceClient
+from pathlib import Path
+
+# Initialize Databricks client (uses your .databrickscfg or environment variables)
+w = WorkspaceClient()
+
+# Source and destination paths
+workspace_data_folder = "/Workspace/Users/emerson.bagavathsingh@gmail.com/SEM_analysis/data"
+local_destination = r"C:\Emerson\SEM_analysis\synthetic"
+
+# Create local destination directory
+os.makedirs(local_destination, exist_ok=True)
+
+def download_workspace_folder(workspace_path, local_path):
+    """Recursively download folders and files from Databricks workspace"""
+    try:
+        items = w.workspace.list(workspace_path)
+        
+        for item in items:
+            item_name = item.path.split('/')[-1]
+            local_item_path = os.path.join(local_path, item_name)
+            
+            if item.object_type.name == 'DIRECTORY':
+                # Create local directory and recurse
+                os.makedirs(local_item_path, exist_ok=True)
+                print(f"Created directory: {local_item_path}")
+                download_workspace_folder(item.path, local_item_path)
+            
+            elif item.object_type.name == 'FILE':
+                # Download file
+                try:
+                    content = w.workspace.download(item.path)
+                    with open(local_item_path, 'wb') as f:
+                        f.write(content.read())
+                    print(f"Downloaded: {local_item_path}")
+                except Exception as e:
+                    print(f"Error downloading {item.path}: {e}")
+    
+    except Exception as e:
+        print(f"Error accessing {workspace_path}: {e}")
+
+# Start download
+print(f"Downloading from {workspace_data_folder} to {local_destination}")
+download_workspace_folder(workspace_data_folder, local_destination)
+print("Download complete!")
